@@ -121,32 +121,7 @@ local Library = { } do
         T.ToggleOn = Color3.fromRGB(0, 0, 0)
         T.ToggleOff = Color3.fromRGB(0, 0, 0)
         T.ToggleOffCircle = T.ToggleOff:Lerp(T.DimText, 0.5)
-    end
-
-    local function NormalizeImage(Image)
-        if Image == nil then return nil end
-        if typeof(Image) == "number" then
-            return "rbxassetid://" .. tostring(math.floor(Image))
-        end
-        local Text = tostring(Image)
-        Text = Text:match("^%s*(.-)%s*$") or ""
-        if Text == "" then return nil end
-        if Text:match("^%d+$") then
-            return "rbxassetid://" .. Text
-        end
-        return Text
-    end
-
-    local BackgroundScaleTypes = {
-        Stretch = Enum.ScaleType.Stretch,
-        Slice = Enum.ScaleType.Slice,
-        Tile = Enum.ScaleType.Tile,
-        Fit = Enum.ScaleType.Fit,
-        Crop = Enum.ScaleType.Crop
-    }
-
-    local function ResolveBackgroundScale(Scale)
-        return BackgroundScaleTypes[tostring(Scale or "Crop")] or Enum.ScaleType.Crop
+        T.Gradient = T.DimText
     end
 
     Library.__index = Library
@@ -165,9 +140,6 @@ local Library = { } do
     Library.SetFlags = { }
     Library.Directory = "Arcane"
     Library.ConfigFolder = "Arcane/Configs"
-    Library.BackgroundImage = nil
-    Library.BackgroundImageTransparency = 0.35
-    Library.BackgroundImageScaleType = "Crop"
     Library.ThemeKeys = { "Background", "Topbar", "Section", "Element", "Accent", "Text", "DimText", "Border" }
     Library.ThemeList = { "Dark", "Light", "Ocean", "Crimson", "Emerald", "Amethyst" }
 
@@ -914,25 +886,6 @@ local Library = { } do
             CornerRadius = UDim.new(0, 10)
         })
 
-        Items.BackgroundImage = Library:Create("ImageLabel", {
-            Parent = Items.MainFrame.Instance,
-            Name = "\0",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            ZIndex = 0,
-            Visible = false,
-            Image = "",
-            ImageTransparency = Library.BackgroundImageTransparency,
-            ScaleType = Enum.ScaleType.Crop
-        })
-
-        Library:Create("UICorner", {
-            Parent = Items.BackgroundImage.Instance,
-            CornerRadius = UDim.new(0, 10)
-        })
-
         Items.TopBar = Library:Create("Frame", {
             Parent = Items.MainFrame.Instance,
             Name = "\0",
@@ -987,6 +940,172 @@ local Library = { } do
             TextXAlignment = Enum.TextXAlignment.Right,
             BorderSizePixel = 0
         }):AddToTheme({ TextColor3 = "DimText" })
+
+        -- Feature search box (top of the window, centered).
+        local WindowWidth = 526
+        pcall(function()
+            if Items.MainFrame.Instance.Size and Items.MainFrame.Instance.Size.X then
+                WindowWidth = Items.MainFrame.Instance.Size.X.Offset or 526
+            end
+        end)
+        local SearchWidth = math.clamp((WindowWidth - 110) * 0.38, 100, 220)
+        local SearchPanelWidth = math.max(SearchWidth + 54, 214)
+
+        local SearchFrame = Library:Create("Frame", {
+            Parent = Items.TopBar.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0, 18),
+            Size = UDim2.fromOffset(SearchWidth, 26),
+            BackgroundTransparency = 0,
+            ZIndex = 6,
+            BorderSizePixel = 0,
+            BackgroundColor3 = Library.Theme.Element
+        }):AddToTheme({ BackgroundColor3 = "Element" })
+
+        Library:Create("UICorner", {
+            Parent = SearchFrame.Instance,
+            CornerRadius = UDim.new(0, 5)
+        })
+
+        local SearchStroke = Library:Create("UIStroke", {
+            Parent = SearchFrame.Instance,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Thickness = 1,
+            Transparency = 0.4,
+            Color = Library.Theme.Border,
+            ZIndex = 7
+        }):AddToTheme({ Color = "Border" })
+
+        local SearchIconImage, SearchIconOffset, SearchIconSize = ResolveIcon("search")
+        if SearchIconImage == "rbxassetid://0" then
+            Library:Create("TextLabel", {
+                Parent = SearchFrame.Instance,
+                Name = "\0",
+                Text = "?",
+                FontFace = Library.Font,
+                TextSize = 11,
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 8, 0.5, 0),
+                Size = UDim2.fromOffset(13, 13),
+                TextXAlignment = Enum.TextXAlignment.Center,
+                TextYAlignment = Enum.TextYAlignment.Center,
+                ZIndex = 8,
+                TextColor3 = Library.Theme.DimText
+            }):AddToTheme({ TextColor3 = "DimText" })
+        else
+            Library:Create("ImageLabel", {
+                Parent = SearchFrame.Instance,
+                Name = "\0",
+                Image = SearchIconImage,
+                ImageRectOffset = ToVector2(SearchIconOffset),
+                ImageRectSize = ToVector2(SearchIconSize),
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 8, 0.5, 0),
+                Size = UDim2.fromOffset(13, 13),
+                ZIndex = 8,
+                ImageColor3 = Library.Theme.DimText
+            }):AddToTheme({ ImageColor3 = "DimText" })
+        end
+
+        local SearchBox = Library:Create("TextBox", {
+            Parent = SearchFrame.Instance,
+            Name = "\0",
+            Text = "",
+            PlaceholderText = Params.SearchPlaceholder or Params.searchPlaceholder or "Search features...",
+            PlaceholderColor3 = Library.Theme.DimText,
+            TextColor3 = Library.Theme.Text,
+            TextSize = 12,
+            FontFace = Library.Font,
+            Size = UDim2.new(1, -48, 1, 0),
+            Position = UDim2.fromOffset(28, 0),
+            BackgroundTransparency = 1,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ClearTextOnFocus = false,
+            BorderSizePixel = 0,
+            ZIndex = 8
+        }):AddToTheme({ TextColor3 = "Text", PlaceholderColor3 = "DimText" })
+
+        local SearchClear = Library:Create("TextButton", {
+            Parent = SearchFrame.Instance,
+            Name = "\0",
+            Text = "×",
+            TextSize = 15,
+            FontFace = Library.Font,
+            AutoButtonColor = false,
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(20, 20),
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -3, 0.5, 0),
+            Visible = false,
+            ZIndex = 9,
+            BorderSizePixel = 0,
+            TextColor3 = Library.Theme.DimText
+        }):AddToTheme({ TextColor3 = "DimText" })
+
+        local SearchResults = Library:Create("Frame", {
+            Parent = Items.MainFrame.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 35),
+            Size = UDim2.fromOffset(SearchPanelWidth, 0),
+            BackgroundTransparency = 0,
+            Visible = false,
+            ClipsDescendants = true,
+            ZIndex = 90,
+            BorderSizePixel = 0,
+            BackgroundColor3 = Library.Theme.Section
+        }):AddToTheme({ BackgroundColor3 = "Section" })
+
+        Library:Create("UICorner", {
+            Parent = SearchResults.Instance,
+            CornerRadius = UDim.new(0, 6)
+        })
+
+        Library:Create("UIStroke", {
+            Parent = SearchResults.Instance,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Thickness = 1,
+            Transparency = 0.3,
+            ZIndex = 91,
+            Color = Library.Theme.Border
+        }):AddToTheme({ Color = "Border" })
+
+        local SearchList = Library:Create("ScrollingFrame", {
+            Parent = SearchResults.Instance,
+            Name = "\0",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(0, 6),
+            Size = UDim2.new(1, 0, 1, -12),
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 2,
+            ZIndex = 92,
+            ScrollBarImageColor3 = Library.Theme.Border
+        }):AddToTheme({ ScrollBarImageColor3 = "Border" })
+        Library:Create("UIPadding", {
+            Parent = SearchList.Instance,
+            PaddingLeft = UDim.new(0, 4),
+            PaddingRight = UDim.new(0, 4),
+            PaddingBottom = UDim.new(0, 2)
+        })
+        Library:Create("UIListLayout", {
+            Parent = SearchList.Instance,
+            FillDirection = Enum.FillDirection.Vertical,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 2)
+        })
+
+        Items.SearchFrame = SearchFrame
+        Items.SearchBox = SearchBox
+        Items.SearchClear = SearchClear
+        Items.SearchStroke = SearchStroke
+        Items.SearchResults = SearchResults
+        Items.SearchList = SearchList
 
         Items.Line = Library:Create("Frame", {
             Parent = Items.MainFrame.Instance,
@@ -1139,47 +1258,6 @@ local Library = { } do
             Items.MainFrame:FadeDescendants(Bool)
             if Items.MobileText then
                 Items.MobileText.Instance.Text = Bool and "Close" or "Open"
-            end
-        end
-
-        function Window:SetBackgroundImage(Image, Params)
-            if type(Params) ~= "table" then
-                Params = { Transparency = Params }
-            end
-            local Normalized = NormalizeImage(Image)
-            local Transparency = Params.Transparency
-            if Transparency == nil then Transparency = Params.transparency end
-            if Transparency == nil then Transparency = Params.ImageTransparency end
-            if Transparency == nil then Transparency = Window.BackgroundImageTransparency end
-            if Transparency == nil then Transparency = Library.BackgroundImageTransparency end
-            Transparency = math.clamp(tonumber(Transparency) or 0.35, 0, 1)
-            local Scale = Params.ScaleType or Params.scaleType or Window.BackgroundImageScaleType or Library.BackgroundImageScaleType or "Crop"
-
-            Window.BackgroundImage = Normalized
-            Window.BackgroundImageTransparency = Transparency
-            Window.BackgroundImageScaleType = tostring(Scale)
-
-            local Obj = Items.BackgroundImage.Instance
-            if not Normalized then
-                Obj.Visible = false
-                Obj.Image = ""
-                return
-            end
-            Obj.Image = Normalized
-            Obj.ImageTransparency = Transparency
-            Obj.ScaleType = ResolveBackgroundScale(Scale)
-            Obj.Visible = true
-        end
-
-        function Window:GetBackgroundImage()
-            return Window.BackgroundImage
-        end
-
-        function Window:SetBackgroundTransparency(Value)
-            Value = math.clamp(tonumber(Value) or 0.35, 0, 1)
-            Window.BackgroundImageTransparency = Value
-            if Items.BackgroundImage then
-                Items.BackgroundImage.Instance.ImageTransparency = Value
             end
         end
 
@@ -1341,13 +1419,411 @@ local Library = { } do
             return WItems
         end
 
-        local InitialImage = Params.BackgroundImage or Params.backgroundImage or Params.BackgroundImageId or Library.BackgroundImage
-        local InitialTransparency = Params.BackgroundImageTransparency or Params.backgroundImageTransparency
-        if InitialTransparency == nil then InitialTransparency = Library.BackgroundImageTransparency end
-        local InitialScale = Params.BackgroundImageScaleType or Params.backgroundImageScaleType or Library.BackgroundImageScaleType
-        Window.BackgroundImageTransparency = math.clamp(tonumber(InitialTransparency) or 0.35, 0, 1)
-        Window.BackgroundImageScaleType = tostring(InitialScale or "Crop")
-        Window:SetBackgroundImage(InitialImage, { Transparency = Window.BackgroundImageTransparency, ScaleType = Window.BackgroundImageScaleType })
+        local SearchKindMeta = {
+            Toggle = { Icon = "toggle-right", Label = "Toggle" },
+            Slider = { Icon = "sliders-horizontal", Label = "Slider" },
+            Dropdown = { Icon = "chevron-down", Label = "Dropdown" },
+            Button = { Icon = "mouse-pointer-click", Label = "Button" },
+            Textbox = { Icon = "text-cursor-input", Label = "Textbox" },
+            Colorpicker = { Icon = "palette", Label = "Colorpicker" },
+            List = { Icon = "list", Label = "List" },
+            Config = { Icon = "folder", Label = "Config" },
+            Theming = { Icon = "settings", Label = "Theming" }
+        }
+
+        local SearchAliases = {
+            Toggle = "switch enable",
+            Slider = "range value",
+            Dropdown = "select option",
+            Button = "action click",
+            Textbox = "input field text",
+            Colorpicker = "color colour",
+            List = "options",
+            Config = "config configs save load",
+            Theming = "theme themes color colours appearance"
+        }
+
+        local function SearchEsc(Text)
+            return (tostring(Text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+        end
+
+        local function SearchHex(Color)
+            return string.format("#%02X%02X%02X",
+                math.floor(math.clamp(Color.R, 0, 1) * 255 + 0.5),
+                math.floor(math.clamp(Color.G, 0, 1) * 255 + 0.5),
+                math.floor(math.clamp(Color.B, 0, 1) * 255 + 0.5))
+        end
+
+        local function SearchHighlight(Name, Terms, Hex)
+            local Lower = string.lower(Name)
+            local Intervals = { }
+            for _, Term in ipairs(Terms) do
+                if Term ~= "" then
+                    local Pos = 1
+                    while true do
+                        local S, E = string.find(Lower, Term, Pos, true)
+                        if not S then break end
+                        table.insert(Intervals, { S, E })
+                        Pos = E + 1
+                    end
+                end
+            end
+            if #Intervals == 0 then return SearchEsc(Name) end
+
+            table.sort(Intervals, function(a, b)
+                if a[1] == b[1] then return a[2] > b[2] end
+                return a[1] < b[1]
+            end)
+            local Merged = { }
+            for _, I in ipairs(Intervals) do
+                local Last = Merged[#Merged]
+                if Last and I[1] <= Last[2] + 1 then
+                    if I[2] > Last[2] then Last[2] = I[2] end
+                else
+                    table.insert(Merged, { I[1], I[2] })
+                end
+            end
+
+            local Out, Cursor = { }, 1
+            for _, I in ipairs(Merged) do
+                if I[1] > Cursor then
+                    table.insert(Out, SearchEsc(string.sub(Name, Cursor, I[1] - 1)))
+                end
+                table.insert(Out, "<b><font color='" .. Hex .. "'>" .. SearchEsc(string.sub(Name, I[1], I[2])) .. "</font></b>")
+                Cursor = I[2] + 1
+            end
+            if Cursor <= #Name then
+                table.insert(Out, SearchEsc(string.sub(Name, Cursor)))
+            end
+            return table.concat(Out)
+        end
+
+        function Window:CloseSearchResults()
+            Items.SearchResults.Instance.Visible = false
+        end
+
+        function Window:CloseSearch()
+            Window:CloseSearchResults()
+            Window.SearchHits = { }
+            if Items.SearchBox.Instance.Text ~= "" then
+                Items.SearchBox.Instance.Text = ""
+            end
+            if Items.SearchClear.Instance.Visible then
+                Items.SearchClear.Instance.Visible = false
+            end
+        end
+
+        function Window:BuildSearchIndex()
+            local Entries = { }
+            for _, Page in ipairs(Window.Pages) do
+                for _, Sub in ipairs(Page.SubPages) do
+                    for _, Section in ipairs(Sub.Sections) do
+                        for _, Item in ipairs(Section.Search or { }) do
+                            local Entry = {
+                                Kind = Item.Kind,
+                                Name = Item.Name,
+                                Holder = Item.Holder,
+                                Section = Section,
+                                SubPage = Sub,
+                                Page = Page
+                            }
+                            Entry.Hay = string.lower(table.concat({
+                                Entry.Name, Entry.Kind, SearchAliases[Entry.Kind] or "",
+                                tostring(Section.Name or ""), tostring(Sub.Name or ""), tostring(Page.Name or "")
+                            }, " "))
+                            table.insert(Entries, Entry)
+                        end
+                    end
+                end
+            end
+            Window.SearchIndex = Entries
+            return Entries
+        end
+
+        function Window:RenderSearch(Hits, Terms)
+            local SearchListInst = Items.SearchList.Instance
+            for _, Child in ipairs(SearchListInst:GetChildren()) do
+                if Child:IsA("TextButton") or Child:IsA("TextLabel") then
+                    Child:Destroy()
+                end
+            end
+
+            local AccentHex = SearchHex(Library.Theme.Accent)
+            local DimHex = SearchHex(Library.Theme.DimText)
+
+            if #Hits == 0 then
+                Library:Create("TextLabel", {
+                    Parent = SearchListInst,
+                    Name = "\0",
+                    Text = Terms and Terms[1] and ("No features found for \"" .. tostring(Terms[1]) .. "\"") or "No features found",
+                    FontFace = Library.Font,
+                    TextColor3 = Library.Theme.DimText,
+                    TextSize = 12,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 40),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    LayoutOrder = 1,
+                    BorderSizePixel = 0,
+                    ZIndex = 92
+                }):AddToTheme({ TextColor3 = "DimText" })
+                Items.SearchResults.Instance.Size = UDim2.fromOffset(SearchPanelWidth, 52)
+                Items.SearchResults.Instance.Visible = true
+                SearchListInst.CanvasPosition = Vector2.new(0, 0)
+                return
+            end
+
+            for Index, Entry in ipairs(Hits) do
+                local Row = Library:Create("TextButton", {
+                    Parent = SearchListInst,
+                    Name = "\0",
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 36),
+                    LayoutOrder = Index,
+                    BorderSizePixel = 0,
+                    ZIndex = 92,
+                    BackgroundColor3 = Library.Theme.Selected
+                }):AddToTheme({ BackgroundColor3 = "Selected" })
+
+                Library:Create("UICorner", {
+                    Parent = Row.Instance,
+                    CornerRadius = UDim.new(0, 4)
+                })
+
+                local Meta = SearchKindMeta[Entry.Kind] or { Icon = "search", Label = Entry.Kind }
+                local IconImage, IconOffset, IconSize = ResolveIcon(Meta.Icon)
+                if IconImage ~= "rbxassetid://0" then
+                    Library:Create("ImageLabel", {
+                        Parent = Row.Instance,
+                        Name = "\0",
+                        Image = IconImage,
+                        ImageRectOffset = ToVector2(IconOffset),
+                        ImageRectSize = ToVector2(IconSize),
+                        BackgroundTransparency = 1,
+                        AnchorPoint = Vector2.new(0, 0.5),
+                        Position = UDim2.new(0, 8, 0.5, 0),
+                        Size = UDim2.fromOffset(14, 14),
+                        ZIndex = 93,
+                        ImageColor3 = Library.Theme.DimText
+                    }):AddToTheme({ ImageColor3 = "DimText" })
+                end
+
+                Library:Create("TextLabel", {
+                    Parent = Row.Instance,
+                    Name = "\0",
+                    RichText = true,
+                    Text = SearchHighlight(Entry.Name, Terms or { }, AccentHex),
+                    FontFace = Library.Font,
+                    TextColor3 = Library.Theme.Text,
+                    TextSize = 12,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.fromOffset(28, 3),
+                    Size = UDim2.new(1, -36, 0, 15),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    BorderSizePixel = 0,
+                    ZIndex = 93
+                }):AddToTheme({ TextColor3 = "Text" })
+
+                local Crumb = tostring(Entry.Page.Name) .. " › " .. tostring(Entry.SubPage.Name) .. " › " .. tostring(Entry.Section.Name) .. "  ·  " .. Meta.Label
+                Library:Create("TextLabel", {
+                    Parent = Row.Instance,
+                    Name = "\0",
+                    RichText = true,
+                    Text = "<font color='" .. DimHex .. "'>" .. SearchEsc(Crumb) .. "</font>",
+                    FontFace = Library.Font,
+                    TextColor3 = Library.Theme.DimText,
+                    TextSize = 10,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.fromOffset(28, 18),
+                    Size = UDim2.new(1, -36, 0, 13),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    BorderSizePixel = 0,
+                    ZIndex = 93
+                }):AddToTheme({ TextColor3 = "DimText" })
+
+                Row.Instance.MouseEnter:Connect(function()
+                    Library:Tween({ BackgroundTransparency = 0.45 }, TweenInfo.new(0.08), Row.Instance)
+                end)
+                Row.Instance.MouseLeave:Connect(function()
+                    Library:Tween({ BackgroundTransparency = 1 }, TweenInfo.new(0.08), Row.Instance)
+                end)
+                Row.Instance.Activated:Connect(function()
+                    Window:OpenFeature(Entry)
+                end)
+            end
+
+            local Shown = math.min(#Hits, 6)
+            Items.SearchResults.Instance.Size = UDim2.fromOffset(SearchPanelWidth, Shown * 38 + 12)
+            Items.SearchResults.Instance.Visible = true
+            SearchListInst.CanvasPosition = Vector2.new(0, 0)
+        end
+
+        function Window:ApplySearch(Text)
+            local Raw = tostring(Text or "")
+            Window.SearchText = Raw
+            Items.SearchClear.Instance.Visible = Raw ~= ""
+
+            local Query = Raw:match("^%s*(.-)%s*$") or ""
+            if Query == "" then
+                Window.SearchHits = { }
+                Window:CloseSearchResults()
+                return
+            end
+
+            local Terms = { }
+            for Word in string.gmatch(string.lower(Query), "%S+") do
+                table.insert(Terms, Word)
+            end
+
+            local function HayMatches(Hay, Term)
+                if string.find(Hay, Term, 1, true) then return true end
+                local Start = 1
+                while true do
+                    local S, E = string.find(Hay, "%S+", Start)
+                    if not S then break end
+                    if string.sub(Hay, S, math.min(E, S + #Term - 1)) == Term then
+                        return true
+                    end
+                    Start = E + 1
+                end
+                return false
+            end
+
+            local Index = Window:BuildSearchIndex()
+            local Hits = { }
+            for Order, Entry in ipairs(Index) do
+                local LowerName = string.lower(Entry.Name)
+                local All, Score = true, 5
+                for _, Term in ipairs(Terms) do
+                    if not HayMatches(Entry.Hay, Term) then
+                        All = false
+                        break
+                    end
+                    if string.sub(LowerName, 1, #Term) == Term then
+                        Score = math.min(Score, 0)
+                    elseif string.find(LowerName, Term, 1, true) then
+                        Score = math.min(Score, 1)
+                    else
+                        Score = math.min(Score, 2)
+                    end
+                end
+                if All then
+                    table.insert(Hits, { Entry = Entry, Score = Score, Order = Order })
+                end
+            end
+            table.sort(Hits, function(a, b)
+                if a.Score ~= b.Score then return a.Score < b.Score end
+                return a.Order < b.Order
+            end)
+
+            Window.SearchHits = { }
+            for _, Hit in ipairs(Hits) do
+                table.insert(Window.SearchHits, Hit.Entry)
+            end
+            Window:RenderSearch(Window.SearchHits, Terms)
+        end
+
+        function Window:OpenFeature(Entry)
+            if not Entry then return end
+            local Page, Sub, Section = Entry.Page, Entry.SubPage, Entry.Section
+            local Target = Entry.Holder or (Section.Items and Section.Items.Section and Section.Items.Section.Instance)
+
+            Window:CloseSearch()
+
+            for _, Value in Library.OpenFrames do
+                Value:SetOpen(false)
+            end
+            for _, Other in ipairs(Window.Pages) do
+                if Other ~= Page and Other.Active then
+                    Other:Switch(false)
+                end
+            end
+            Page.Debounce = false
+            if not Page.Active then
+                Page:Switch(true)
+            end
+            for _, Other in ipairs(Page.SubPages) do
+                if Other ~= Sub and Other.Active then
+                    Other:Switch(false)
+                end
+            end
+            Sub.Debounce = false
+            if not Sub.Active then
+                Sub:Switch(true)
+            end
+
+            task.defer(function()
+                if not Target or not Target.Parent then return end
+                local Column = Sub.ColumnsData[Section.Side]
+                if Column and Column.Instance then
+                    local Col = Column.Instance
+                    local Canvas = Col.AbsoluteCanvasSize
+                    local Size = Col.AbsoluteSize
+                    local Y = Target.AbsolutePosition.Y - Col.AbsolutePosition.Y + ((Col.CanvasPosition and Col.CanvasPosition.Y) or 0) - 24
+                    local MaxY = math.max(0, ((Canvas and Canvas.Y) or 0) - ((Size and Size.Y) or 0))
+                    Y = math.clamp(Y, 0, MaxY)
+                    Library:Tween({ CanvasPosition = Vector2.new(0, Y) }, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), Col)
+                end
+
+                local Flash = Library:Create("Frame", {
+                    Parent = Target,
+                    Name = "\0",
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BackgroundTransparency = 0.8,
+                    BackgroundColor3 = Library.Theme.Accent,
+                    BorderSizePixel = 0,
+                    ZIndex = 40
+                })
+                Library:Create("UICorner", {
+                    Parent = Flash.Instance,
+                    CornerRadius = UDim.new(0, 6)
+                })
+                Library:Tween({ BackgroundTransparency = 1 }, TweenInfo.new(0.85, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), Flash.Instance)
+                task.delay(0.95, function()
+                    if Flash.Instance then Flash.Instance:Destroy() end
+                end)
+            end)
+        end
+
+        Items.SearchBox.Instance.FocusGained:Connect(function()
+            Library:Tween({ Color = Library.Theme.Accent, Transparency = 0.2 }, TweenInfo.new(0.1), Items.SearchStroke.Instance)
+            local Current = Items.SearchBox.Instance.Text
+            if (Current:match("^%s*(.-)%s*$") or "") ~= "" then
+                Window:ApplySearch(Current)
+            end
+        end)
+
+        Items.SearchBox.Instance.FocusLost:Connect(function(Enter)
+            Library:Tween({ Color = Library.Theme.Border, Transparency = 0.4 }, TweenInfo.new(0.1), Items.SearchStroke.Instance)
+            if Enter then
+                local Hits = Window.SearchHits or { }
+                if #Hits > 0 then
+                    Window:OpenFeature(Hits[1])
+                end
+            else
+                task.delay(0.15, function()
+                    if not Items.SearchBox.Instance:IsFocused() then
+                        Window:CloseSearchResults()
+                    end
+                end)
+            end
+        end)
+
+        Items.SearchClear.Instance.Activated:Connect(function()
+            Items.SearchBox.Instance.Text = ""
+            Items.SearchBox.Instance:CaptureFocus()
+        end)
+
+        Library:Connect(Items.SearchBox.Instance:GetPropertyChangedSignal("Text"), function()
+            Window:ApplySearch(Items.SearchBox.Instance.Text)
+        end)
+
+        Window.SearchIndex = { }
+        Window.SearchHits = { }
+        Window.SearchText = ""
 
         table.insert(Library.Windows, Window)
 
@@ -1744,6 +2220,10 @@ local Library = { } do
         local Section = {
             Name = Params.Name or Params.name or "Section",
             Side = Params.Side or Params.side or 1,
+            SubPage = Self,
+            Page = Self.Page,
+            Window = Self.Window,
+            Search = { },
             LastDivider = nil,
             Items = { }
         }
@@ -1878,6 +2358,15 @@ local Library = { } do
         return Divider
     end
 
+    local function RegisterSearchable(Section, Kind, Name, Holder)
+        if not Section or type(Section.Search) ~= "table" then return end
+        table.insert(Section.Search, {
+            Kind = Kind,
+            Name = tostring(Name or "Untitled"),
+            Holder = Holder
+        })
+    end
+
     Library.Toggle = function(Self, Params)
         Params = Params or { }
 
@@ -1902,92 +2391,154 @@ local Library = { } do
         })
 
         if Toggle.Tooltip then Items.Holder:Tooltip(Toggle.Tooltip) end
+        RegisterSearchable(Self, "Toggle", Toggle.Name, Items.Holder.Instance)
 
-        Items.Button = Library:Create("TextButton", {
-            Parent = Items.Holder.Instance,
-            Name = "\0",
-            Text = "",
-            AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 1, 0),
-            ZIndex = 2,
-            BorderSizePixel = 0
-        })
-
-        Items.Name = Library:Create("TextLabel", {
+        Items.Toggle = Library:Create("TextButton", {
             Parent = Items.Holder.Instance,
             Name = "\0",
             FontFace = Library.Font,
-            TextColor3 = Library.Theme.Text,
-            Text = Toggle.Name,
-            TextSize = 14,
+            TextColor3 = Color3.fromRGB(0, 0, 0),
+            BorderColor3 = Color3.fromRGB(0, 0, 0),
+            Text = "",
+            AutoButtonColor = false,
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 12, 0, 0),
-            Size = UDim2.new(1, -60, 1, 0),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            BorderSizePixel = 0
-        }):AddToTheme({ TextColor3 = "Text" })
-
-        Items.Background = Library:Create("Frame", {
-            Parent = Items.Holder.Instance,
-            Name = "\0",
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -12, 0.5, 0),
-            Size = UDim2.new(0, 28, 0, 14),
+            ZIndex = 2,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 12, 0.5, 0),
+            Size = UDim2.new(1, -24, 0, 18),
             BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.ToggleOff
-        }):AddToTheme({ BackgroundColor3 = "ToggleOff" })
-
-        Library:Create("UICorner", {
-            Parent = Items.Background.Instance,
-            CornerRadius = UDim.new(0, 6)
+            TextSize = 14,
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         })
 
-        Items.Circle = Library:Create("Frame", {
-            Parent = Items.Background.Instance,
+        Items.Text = Library:Create("TextLabel", {
+            Parent = Items.Toggle.Instance,
             Name = "\0",
-            Position = UDim2.new(0, 3, 0, 3),
-            Size = UDim2.new(0, 8, 0, 8),
+            FontFace = Library.Font,
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            BorderColor3 = Color3.fromRGB(0, 0, 0),
+            Text = Toggle.Name,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Size = UDim2.new(0, 0, 0, 15),
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 0, 0.5, 0),
+            ZIndex = 2,
             BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.ToggleOffCircle
-        }):AddToTheme({ BackgroundColor3 = "ToggleOffCircle" })
+            AutomaticSize = Enum.AutomaticSize.X,
+            TextSize = 16,
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        }):AddToTheme({ TextColor3 = "Text" })
+
+        Items.Indicator = Library:Create("Frame", {
+            Parent = Items.Toggle.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, 0, 0.5, 0),
+            ZIndex = 2,
+            BorderColor3 = Color3.fromRGB(0, 0, 0),
+            Size = UDim2.new(0, 18, 0, 18),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(40, 38, 49)
+        }):AddToTheme({ BackgroundColor3 = "Element" })
 
         Library:Create("UICorner", {
-            Parent = Items.Circle.Instance,
-            CornerRadius = UDim.new(1, 0)
+            Parent = Items.Indicator.Instance,
+            Name = "\0",
+            CornerRadius = UDim.new(0, 5)
+        })
+
+        Library:Create("UIGradient", {
+            Parent = Items.Indicator.Instance,
+            Name = "\0",
+            Rotation = 90,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(211, 211, 211))
+            })
+        }):AddToTheme({
+            Color = function()
+                return ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                    ColorSequenceKeypoint.new(1, Library.Theme.Gradient)
+                })
+            end
+        })
+
+        Items.Check = Library:Create("ImageLabel", {
+            Parent = Items.Indicator.Instance,
+            Name = "\0",
+            ImageColor3 = Color3.fromRGB(0, 0, 0),
+            ImageTransparency = 1,
+            BorderColor3 = Color3.fromRGB(0, 0, 0),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Image = "rbxassetid://100217033137980",
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            ZIndex = 2,
+            Size = UDim2.new(1, -4, 1, -4),
+            BorderSizePixel = 0,
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        })
+
+        Items.SubElements = Library:Create("Frame", {
+            Parent = Items.Toggle.Instance,
+            Name = "\0",
+            BorderColor3 = Color3.fromRGB(0, 0, 0),
+            AnchorPoint = Vector2.new(1, 0.5),
+            BackgroundTransparency = 1,
+            Position = UDim2.new(1, -24, 0.5, 0),
+            Size = UDim2.new(0, 0, 1, 0),
+            ZIndex = 2,
+            BorderSizePixel = 0,
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        })
+
+        Library:Create("UIListLayout", {
+            Parent = Items.SubElements.Instance,
+            Name = "\0",
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            Padding = UDim.new(0, 6),
+            SortOrder = Enum.SortOrder.LayoutOrder
         })
 
         AddDivider(Self, Items.Holder.Instance)
 
         Toggle.Items = Items
 
+        function Toggle:Get()
+            return Toggle.Value
+        end
+
         function Toggle:Set(Bool)
+            Bool = Bool and true or false
             Toggle.Value = Bool
 
             if Toggle.Flag then
                 Library.Flags[Toggle.Flag] = Bool
             end
 
-            if Bool then
-                Items.Background:ChangeItemTheme({ BackgroundColor3 = "ToggleOn" })
-                Items.Circle:ChangeItemTheme({ BackgroundColor3 = "Accent" })
-                Items.Background:Tween({ BackgroundColor3 = Library.Theme.ToggleOn })
-                Items.Circle:Tween({ BackgroundColor3 = Library.Theme.Accent, Position = UDim2.new(0, 17, 0, 3) })
+            if Toggle.Value then
+                Items.Indicator:ChangeItemTheme({ BackgroundColor3 = "Accent" })
+                Items.Indicator:Tween({ BackgroundColor3 = Library.Theme.Accent })
+
+                Items.Check:Tween({ ImageTransparency = 0 }, TweenInfo.new(Library.Animation.Time, Library.Animation.Style, Library.Animation.Direction))
             else
-                Items.Background:ChangeItemTheme({ BackgroundColor3 = "ToggleOff" })
-                Items.Circle:ChangeItemTheme({ BackgroundColor3 = "ToggleOffCircle" })
-                Items.Background:Tween({ BackgroundColor3 = Library.Theme.ToggleOff })
-                Items.Circle:Tween({ BackgroundColor3 = Library.Theme.ToggleOffCircle, Position = UDim2.new(0, 3, 0, 3) })
+                Items.Indicator:ChangeItemTheme({ BackgroundColor3 = "Element" })
+                Items.Indicator:Tween({ BackgroundColor3 = Library.Theme.Element })
+
+                Items.Check:Tween({ ImageTransparency = 1 }, TweenInfo.new(Library.Animation.Time, Library.Animation.Style, Library.Animation.Direction))
             end
 
             Library:SafeCall(Toggle.Callback, Bool)
         end
 
-        function Toggle:Get()
-            return Toggle.Value
+        function Toggle:SetVisibility(Bool)
+            Items.Toggle.Instance.Visible = Bool
         end
 
-        Items.Button:Connect("MouseButton1Down", function()
+        Items.Toggle:Connect("MouseButton1Down", function()
             Toggle:Set(not Toggle.Value)
         end)
 
@@ -2031,6 +2582,7 @@ local Library = { } do
         })
 
         if Slider.Tooltip then Items.Holder:Tooltip(Slider.Tooltip) end
+        RegisterSearchable(Self, "Slider", Slider.Name, Items.Holder.Instance)
 
         Items.Name = Library:Create("TextLabel", {
             Parent = Items.Holder.Instance,
@@ -2223,6 +2775,7 @@ local Library = { } do
         })
 
         if Dropdown.Tooltip then Items.Holder:Tooltip(Dropdown.Tooltip) end
+        RegisterSearchable(Self, "Dropdown", Dropdown.Name, Items.Holder.Instance)
 
         Items.Name = Library:Create("TextLabel", {
             Parent = Items.Holder.Instance,
@@ -2658,6 +3211,7 @@ local Library = { } do
         })
 
         if Button.Tooltip then Items.Holder:Tooltip(Button.Tooltip) end
+        RegisterSearchable(Self, "Button", Button.Name, Items.Holder.Instance)
 
         Items.Button = Library:Create("TextButton", {
             Parent = Items.Holder.Instance,
@@ -2742,6 +3296,7 @@ local Library = { } do
         })
 
         if Textbox.Tooltip then Items.Holder:Tooltip(Textbox.Tooltip) end
+        RegisterSearchable(Self, "Textbox", Textbox.Name, Items.Holder.Instance)
 
         Items.Name = Library:Create("TextLabel", {
             Parent = Items.Holder.Instance,
@@ -2857,6 +3412,7 @@ local Library = { } do
         })
 
         if List.Tooltip then Items.Holder:Tooltip(List.Tooltip) end
+        RegisterSearchable(Self, "List", List.Name, Items.Holder.Instance)
 
         Items.Name = Library:Create("TextLabel", {
             Parent = Items.Holder.Instance,
@@ -3093,6 +3649,7 @@ local Library = { } do
         })
 
         if Colorpicker.Tooltip then Items.Holder:Tooltip(Colorpicker.Tooltip) end
+        RegisterSearchable(Self, "Colorpicker", Colorpicker.Name, Items.Holder.Instance)
 
         Items.Name = Library:Create("TextLabel", {
             Parent = Items.Holder.Instance,
@@ -3500,6 +4057,7 @@ local Library = { } do
     end
 
     Library.Config = function(Self)
+        RegisterSearchable(Self, "Config", "Configs", Self.Items.Section.Instance)
         local AutoLoadFile = Library.Directory .. "/autoload.txt"
         local SelectedConfig = ""
         local ConfigName = ""
@@ -3570,53 +4128,8 @@ local Library = { } do
         return List
     end
 
-    Library.SetBackgroundImage = function(Self, Image, Params)
-        local Normalized = NormalizeImage(Image)
-        Library.BackgroundImage = Normalized
-        if type(Params) == "table" then
-            local Transparency = Params.Transparency
-            if Transparency == nil then Transparency = Params.transparency end
-            if Transparency == nil then Transparency = Params.ImageTransparency end
-            if Transparency ~= nil then
-                Library.BackgroundImageTransparency = math.clamp(tonumber(Transparency) or Library.BackgroundImageTransparency, 0, 1)
-            end
-            if Params.ScaleType ~= nil then
-                Library.BackgroundImageScaleType = tostring(Params.ScaleType)
-            elseif Params.scaleType ~= nil then
-                Library.BackgroundImageScaleType = tostring(Params.scaleType)
-            end
-        elseif Params ~= nil then
-            Library.BackgroundImageTransparency = math.clamp(tonumber(Params) or Library.BackgroundImageTransparency, 0, 1)
-        end
-        for _, WindowObj in ipairs(Library.Windows) do
-            if WindowObj.SetBackgroundImage then
-                WindowObj:SetBackgroundImage(Normalized, {
-                    Transparency = Library.BackgroundImageTransparency,
-                    ScaleType = Library.BackgroundImageScaleType
-                })
-            end
-        end
-        return Library.BackgroundImage
-    end
-
-    Library.SetBackgroundImageTransparency = function(Self, Value)
-        Value = math.clamp(tonumber(Value) or Library.BackgroundImageTransparency, 0, 1)
-        Library.BackgroundImageTransparency = Value
-        for _, WindowObj in ipairs(Library.Windows) do
-            if WindowObj.SetBackgroundImage then
-                WindowObj:SetBackgroundImage(Library.BackgroundImage, {
-                    Transparency = Value,
-                    ScaleType = Library.BackgroundImageScaleType
-                })
-            end
-        end
-    end
-
-    Library.GetBackgroundImage = function(Self)
-        return Library.BackgroundImage
-    end
-
     Library.Theming = function(Self)
+        RegisterSearchable(Self, "Theming", "Theming", Self.Items.Section.Instance)
         local Pickers = { }
 
         Self:Dropdown({
@@ -3641,29 +4154,6 @@ local Library = { } do
                 end
             })
         end
-
-        Self:Textbox({
-            Name = "Background Image",
-            Placeholder = "rbxassetid://... or asset ID, Enter to apply (empty = none)",
-            Default = Library.BackgroundImage or "",
-            Finished = true,
-            Flag = "BackgroundImage",
-            Callback = function(Text)
-                Library:SetBackgroundImage(Text)
-            end
-        })
-
-        Self:Slider({
-            Name = "Background Image Opacity",
-            Min = 0,
-            Max = 1,
-            Default = math.clamp(1 - (Library.BackgroundImageTransparency or 0.35), 0, 1),
-            Decimals = 2,
-            Flag = "BackgroundImageOpacity",
-            Callback = function(Value)
-                Library:SetBackgroundImageTransparency(1 - math.clamp(Value, 0, 1))
-            end
-        })
     end
 
     -- ============================================================
