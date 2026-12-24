@@ -982,6 +982,23 @@ local Library = { } do
             BorderSizePixel = 0
         }):AddToTheme({ TextColor3 = "DimText" })
 
+        -- Top overlay artwork: eagle mascot perched on the outside top-right of the window.
+        local Overlay = Library:Create("ImageLabel", {
+            Parent = Items.MainFrame.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(1, 1),
+            Position = UDim2.new(1, 12, 0, 10),
+            Size = UDim2.fromOffset(200, 75),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = "rbxassetid://111147388845960",
+            ImageColor3 = Color3.fromRGB(255, 255, 255),
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 120,
+            Active = false
+        })
+        Items.TopOverlay = Overlay
+
         -- Feature search box (top of the window, centered).
         local WindowWidth = 526
         pcall(function()
@@ -1055,7 +1072,7 @@ local Library = { } do
             Parent = SearchFrame.Instance,
             Name = "\0",
             Text = "",
-            PlaceholderText = Params.SearchPlaceholder or Params.searchPlaceholder or "Search For Features...",
+            PlaceholderText = Params.SearchPlaceholder or Params.searchPlaceholder or "Search features...",
             PlaceholderColor3 = Library.Theme.DimText,
             TextColor3 = Library.Theme.Text,
             TextSize = 12,
