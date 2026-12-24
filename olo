@@ -886,6 +886,47 @@ local Library = { } do
             CornerRadius = UDim.new(0, 10)
         })
 
+        -- Accent glow around the window (layered strokes fading outward).
+        Items.Glow = { }
+        do
+            local GlowLayers = {
+                { Grow = 2, Thickness = 2, Transparency = 0.55, Radius = 11 },
+                { Grow = 5, Thickness = 3, Transparency = 0.72, Radius = 12 },
+                { Grow = 9, Thickness = 5, Transparency = 0.84, Radius = 14 },
+                { Grow = 14, Thickness = 7, Transparency = 0.92, Radius = 17 }
+            }
+
+            for Index, Layer in ipairs(GlowLayers) do
+                local Glow = Library:Create("Frame", {
+                    Parent = Items.MainFrame.Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(0.5, 0.5),
+                    Size = UDim2.new(1, Layer.Grow * 2, 1, Layer.Grow * 2),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ZIndex = 1
+                })
+
+                Library:Create("UICorner", {
+                    Parent = Glow.Instance,
+                    CornerRadius = UDim.new(0, Layer.Radius)
+                })
+
+                local GlowStroke = Library:Create("UIStroke", {
+                    Parent = Glow.Instance,
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                    Thickness = Layer.Thickness,
+                    Transparency = Layer.Transparency,
+                    ZIndex = 1,
+                    Color = Library.Theme.Accent
+                }):AddToTheme({ Color = "Accent" })
+
+                Glow.Stroke = GlowStroke
+                table.insert(Items.Glow, Glow)
+            end
+        end
+
         Items.TopBar = Library:Create("Frame", {
             Parent = Items.MainFrame.Instance,
             Name = "\0",
@@ -955,7 +996,7 @@ local Library = { } do
             Parent = Items.TopBar.Instance,
             Name = "\0",
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, 0, 0, 18),
+            Position = UDim2.new(0.5, 14, 0, 18),
             Size = UDim2.fromOffset(SearchWidth, 26),
             BackgroundTransparency = 0,
             ZIndex = 6,
@@ -1014,7 +1055,7 @@ local Library = { } do
             Parent = SearchFrame.Instance,
             Name = "\0",
             Text = "",
-            PlaceholderText = Params.SearchPlaceholder or Params.searchPlaceholder or "Search features...",
+            PlaceholderText = Params.SearchPlaceholder or Params.searchPlaceholder or "Search For Features...",
             PlaceholderColor3 = Library.Theme.DimText,
             TextColor3 = Library.Theme.Text,
             TextSize = 12,
@@ -1050,7 +1091,7 @@ local Library = { } do
             Parent = Items.MainFrame.Instance,
             Name = "\0",
             AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, 35),
+            Position = UDim2.new(0.5, 14, 0, 35),
             Size = UDim2.fromOffset(SearchPanelWidth, 0),
             BackgroundTransparency = 0,
             Visible = false,
@@ -2265,6 +2306,22 @@ local Library = { } do
             SortOrder = Enum.SortOrder.LayoutOrder
         })
 
+        Items.AccentLine = Library:Create("Frame", {
+            Parent = Items.Section.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.new(0, 3, 1, -20),
+            BorderSizePixel = 0,
+            ZIndex = 3,
+            BackgroundColor3 = Library.Theme.Accent
+        }):AddToTheme({ BackgroundColor3 = "Accent" })
+
+        Library:Create("UICorner", {
+            Parent = Items.AccentLine.Instance,
+            CornerRadius = UDim.new(1, 0)
+        })
+
         Section.Items = Items
         Section.AppearToken = 0
 
@@ -2280,6 +2337,9 @@ local Library = { } do
             }
             if Items.Stroke then
                 table.insert(Shell, { Obj = Items.Stroke.Instance, Prop = "Transparency", Orig = Items.Stroke.Instance.Transparency })
+            end
+            if Items.AccentLine then
+                table.insert(Shell, { Obj = Items.AccentLine.Instance, Prop = "BackgroundTransparency", Orig = Items.AccentLine.Instance.BackgroundTransparency })
             end
 
             local Elements = { }
@@ -2364,6 +2424,18 @@ local Library = { } do
             Kind = Kind,
             Name = tostring(Name or "Untitled"),
             Holder = Holder
+        })
+    end
+
+    local function AddSubtleGradient(Object, Rotation)
+        return Library:Create("UIGradient", {
+            Parent = Object,
+            Name = "\0",
+            Rotation = Rotation or 90,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 205))
+            })
         })
     end
 
@@ -2557,15 +2629,20 @@ local Library = { } do
         Params = Params or { }
 
         local Slider = {
+            Window = Self.Window,
+            Page = Self.Page,
+            Section = Self,
+
             Name = Params.Name or Params.name or "Slider",
+            Flag = Params.Flag or Params.flag,
             Min = Params.Min or Params.min or 0,
-            Max = Params.Max or Params.max or 100,
             Default = Params.Default or Params.default or 0,
-            Decimals = Params.Decimals or Params.decimals or 1,
+            Max = Params.Max or Params.max or 100,
             Suffix = Params.Suffix or Params.suffix or "",
+            Decimals = Params.Decimals or Params.decimals or 1,
             Callback = Params.Callback or Params.callback or function() end,
             Tooltip = Params.Tooltip or Params.tooltip,
-            Flag = Params.Flag or Params.flag,
+
             Value = 0,
             Sliding = false,
             Items = { }
@@ -2577,117 +2654,150 @@ local Library = { } do
             Parent = Self.Items.Content.Instance,
             Name = "\0",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 48),
+            Size = UDim2.new(1, 0, 0, 40),
             BorderSizePixel = 0
         })
 
         if Slider.Tooltip then Items.Holder:Tooltip(Slider.Tooltip) end
         RegisterSearchable(Self, "Slider", Slider.Name, Items.Holder.Instance)
 
-        Items.Name = Library:Create("TextLabel", {
+        Items.Slider = Library:Create("Frame", {
             Parent = Items.Holder.Instance,
             Name = "\0",
-            FontFace = Library.Font,
-            TextColor3 = Library.Theme.DimText,
-            Text = Slider.Name,
-            TextSize = 14,
             BackgroundTransparency = 1,
             Position = UDim2.new(0, 12, 0, 4),
-            Size = UDim2.new(0.6, 0, 0, 18),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            BorderSizePixel = 0
-        }):AddToTheme({ TextColor3 = "DimText" })
+            Size = UDim2.new(1, -24, 0, 28),
+            BorderSizePixel = 0,
+            ZIndex = 4
+        })
 
-        Items.Value = Library:Create("TextLabel", {
-            Parent = Items.Holder.Instance,
+        Items.Text = Library:Create("TextLabel", {
+            Parent = Items.Slider.Instance,
             Name = "\0",
             FontFace = Library.Font,
             TextColor3 = Library.Theme.Text,
-            Text = "",
-            TextSize = 14,
+            Text = Slider.Name,
             BackgroundTransparency = 1,
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -12, 0, 4),
-            Size = UDim2.new(0.4, 0, 0, 18),
-            TextXAlignment = Enum.TextXAlignment.Right,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Position = UDim2.new(0, 0, 0, 0),
+            Size = UDim2.new(1, 0, 0, 15),
+            ZIndex = 4,
+            TextSize = 14,
             BorderSizePixel = 0
         }):AddToTheme({ TextColor3 = "Text" })
 
-        Items.Track = Library:Create("Frame", {
-            Parent = Items.Holder.Instance,
+        Items.Value = Library:Create("TextLabel", {
+            Parent = Items.Slider.Instance,
             Name = "\0",
-            Position = UDim2.new(0, 14, 0, 32),
-            Size = UDim2.new(1, -28, 0, 5),
+            FontFace = Library.Font,
+            TextColor3 = Library.Theme.Text,
+            Text = "0.873",
+            BackgroundTransparency = 1,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            Position = UDim2.new(0, 0, 0, 0),
+            Size = UDim2.new(1, 0, 0, 15),
+            ZIndex = 4,
+            TextSize = 14,
+            BorderSizePixel = 0
+        }):AddToTheme({ TextColor3 = "Text" })
+
+        Items.RealSlider = Library:Create("Frame", {
+            Parent = Items.Slider.Instance,
+            Name = "\0",
             BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.SliderBack
-        }):AddToTheme({ BackgroundColor3 = "SliderBack" })
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 2),
+            ZIndex = 5,
+            BackgroundColor3 = Library.Theme.Element
+        }):AddToTheme({ BackgroundColor3 = "Element" })
 
-        Library:Create("UICorner", {
-            Parent = Items.Track.Instance,
-            CornerRadius = UDim.new(0, 2)
-        })
-
-        Items.Fill = Library:Create("Frame", {
-            Parent = Items.Track.Instance,
+        Items.Accent = Library:Create("Frame", {
+            Parent = Items.RealSlider.Instance,
             Name = "\0",
-            BackgroundColor3 = Library.Theme.Accent,
-            Size = UDim2.new(0, 0, 1, 0),
-            BorderSizePixel = 0
+            Size = UDim2.new(0.673, 0, 1, 0),
+            BorderSizePixel = 0,
+            ZIndex = 5,
+            BackgroundColor3 = Library.Theme.Accent
         }):AddToTheme({ BackgroundColor3 = "Accent" })
 
-        Library:Create("UICorner", {
-            Parent = Items.Fill.Instance,
-            CornerRadius = UDim.new(0, 2)
-        })
+        local function MakeGlow(Parent)
+            return Library:Create("ImageLabel", {
+                Parent = Parent,
+                Name = "\0",
+                ImageColor3 = Library.Theme.Accent,
+                ImageTransparency = 0.68,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Image = "rbxassetid://112971167999062",
+                ZIndex = 4,
+                BorderSizePixel = 0,
+                SliceCenter = Rect.new(Vector2.new(112, 112), Vector2.new(147, 147)),
+                ScaleType = Enum.ScaleType.Slice,
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0.5, 0, 0.5, 0),
+                SliceScale = 0.6,
+                Size = UDim2.new(1, 15, 1, 15),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            }):AddToTheme({ ImageColor3 = "Accent" })
+        end
 
-        Library:Create("UIGradient", {
-            Parent = Items.Fill.Instance,
-            Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150))
-            })
-        })
+        Items.Shadow = MakeGlow(Items.Accent.Instance)
 
-        Items.Drag = Library:Create("Frame", {
-            Parent = Items.Fill.Instance,
+        Items.Drag = Library:Create("TextButton", {
+            Parent = Items.Accent.Instance,
             Name = "\0",
-            BackgroundColor3 = Library.Theme.Accent,
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, 7, 0.5, 0),
-            Size = UDim2.new(0, 14, 0, 8),
-            BorderSizePixel = 0
+            FontFace = Library.Font,
+            TextColor3 = Color3.fromRGB(0, 0, 0),
+            Text = "",
+            AutoButtonColor = false,
+            AnchorPoint = Vector2.new(0, 0.5),
+            BorderSizePixel = 0,
+            Position = UDim2.new(1, -8, 0.5, 0),
+            Size = UDim2.new(0, 15, 0, 15),
+            ZIndex = 5,
+            TextSize = 14,
+            BackgroundColor3 = Library.Theme.Accent
         }):AddToTheme({ BackgroundColor3 = "Accent" })
+
+        Items.Shadow2 = MakeGlow(Items.Drag.Instance)
 
         Library:Create("UICorner", {
             Parent = Items.Drag.Instance,
-            CornerRadius = UDim.new(0, 3)
-        })
-
-        Items.Input = Library:Create("TextButton", {
-            Parent = Items.Holder.Instance,
-            Name = "\0",
-            Text = "",
-            AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            Position = UDim2.new(0, 14, 0, 26),
-            Size = UDim2.new(1, -28, 0, 18),
-            ZIndex = 3,
-            BorderSizePixel = 0
+            CornerRadius = UDim.new(1, 0)
         })
 
         AddDivider(Self, Items.Holder.Instance)
 
+        Items.Name = Items.Text
+        Items.Track = Items.RealSlider
+        Items.Fill = Items.Accent
+        Items.Input = Items.Drag
         Slider.Items = Items
 
+        local function RoundValue(Value)
+            local Decimals = Slider.Decimals
+            if Decimals == 0 then Decimals = 1 end
+            return Library:Round(Value, Decimals)
+        end
+
         function Slider:Set(Value)
-            Slider.Value = Library:Round(math.clamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
+            local Range = Slider.Max - Slider.Min
+            local Clamped = math.clamp(RoundValue(Value), Slider.Min, Slider.Max)
+            Slider.Value = Clamped
 
             if Slider.Flag then
                 Library.Flags[Slider.Flag] = Slider.Value
             end
 
-            local Fraction = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
-            Items.Fill:Tween({ Size = UDim2.new(Fraction, 0, 1, 0) }, TweenInfo.new(0.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
+            local Fraction = 0
+            if Range ~= 0 then
+                Fraction = (Clamped - Slider.Min) / Range
+            end
+
+            Items.Accent:Tween({
+                Size = UDim2.new(Fraction, 0, 1, 0)
+            }, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
+
             Items.Value.Instance.Text = tostring(Slider.Value) .. Slider.Suffix
 
             Library:SafeCall(Slider.Callback, Slider.Value)
@@ -2697,41 +2807,49 @@ local Library = { } do
             return Slider.Value
         end
 
-        local function Calculate(Input)
-            local Fraction = (Input.Position.X - Items.Track.Instance.AbsolutePosition.X) / Items.Track.Instance.AbsoluteSize.X
-            return Slider.Min + (Slider.Max - Slider.Min) * math.clamp(Fraction, 0, 1)
+        function Slider:SetVisibility(Bool)
+            Items.Slider.Instance.Visible = Bool
         end
 
-        local InputChanged
+        local function SetFromPointer(X, Offset)
+            local Track = Items.RealSlider.Instance
+            local Width = Track.AbsoluteSize.X
+            if Width <= 0 then return end
 
-        Items.Input:Connect("InputBegan", function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                Slider.Sliding = true
-                Items.Drag:Tween({ Size = UDim2.new(0, 18, 0, 12) }, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-                Slider:Set(Calculate(Input))
+            local SizeX = ((X - Offset) - Track.AbsolutePosition.X) / Width
+            local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
 
-                if InputChanged then return end
+            Slider:Set(math.clamp(RoundValue(Value), Slider.Min, Slider.Max))
+        end
 
-                InputChanged = Input.Changed:Connect(function()
-                    if Input.UserInputState == Enum.UserInputState.End then
-                        Slider.Sliding = false
-                        Items.Drag:Tween({ Size = UDim2.new(0, 14, 0, 8) }, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
-                        InputChanged:Disconnect()
-                        InputChanged = nil
-                    end
-                end)
+        Items.Drag:Connect("MouseButton1Down", function(Input)
+            Slider.Sliding = true
+
+            local PointerX = (Input and Input.Position and Input.Position.X) or UserInputService:GetMouseLocation().X
+            SetFromPointer(PointerX, 15)
+        end)
+
+        Items.Drag:Connect("InputEnded", function(Input)
+            if Input and (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
+                Slider.Sliding = false
             end
         end)
 
         Library:Connect(UserInputService.InputChanged, function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
-                if Slider.Sliding then
-                    Slider:Set(Calculate(Input))
-                end
+            if Slider.Sliding and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+                SetFromPointer(Input.Position.X, 1)
             end
         end)
 
-        Slider:Set(Slider.Default)
+        Library:Connect(UserInputService.InputEnded, function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                Slider.Sliding = false
+            end
+        end)
+
+        if Slider.Default then
+            Slider:Set(Slider.Default)
+        end
 
         if Slider.Flag then
             Library.SetFlags[Slider.Flag] = function(Value)
@@ -2745,10 +2863,13 @@ local Library = { } do
     Library.Dropdown = function(Self, Params)
         Params = Params or { }
 
+        local Default = Params.Default
+        if Default == nil then Default = Params.default end
+
         local Dropdown = {
             Name = Params.Name or Params.name or "Dropdown",
-            Options = Params.Items or Params.items or { },
-            Default = Params.Default or Params.default,
+            Options = Params.Options or Params.options or Params.Items or Params.items or { },
+            Default = Default,
             Multi = Params.Multi or Params.multi or false,
             Callback = Params.Callback or Params.callback or function() end,
             Tooltip = Params.Tooltip or Params.tooltip,
@@ -2770,414 +2891,465 @@ local Library = { } do
             Parent = Self.Items.Content.Instance,
             Name = "\0",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 60),
+            Size = UDim2.new(1, 0, 0, 56),
             BorderSizePixel = 0
         })
 
         if Dropdown.Tooltip then Items.Holder:Tooltip(Dropdown.Tooltip) end
         RegisterSearchable(Self, "Dropdown", Dropdown.Name, Items.Holder.Instance)
 
-        Items.Name = Library:Create("TextLabel", {
+        Items.Container = Library:Create("Frame", {
             Parent = Items.Holder.Instance,
             Name = "\0",
-            FontFace = Library.Font,
-            TextColor3 = Library.Theme.DimText,
-            Text = Dropdown.Name,
-            TextSize = 14,
+            Position = UDim2.new(0, 12, 0, 5),
+            Size = UDim2.new(1, -24, 0, 46),
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 12, 0, 2),
-            Size = UDim2.new(1, -24, 0, 18),
+            BorderSizePixel = 0
+        })
+
+        Items.Title = Library:Create("TextLabel", {
+            Parent = Items.Container.Instance,
+            Name = "\0",
+            Size = UDim2.new(1, 0, 0, 16),
+            BackgroundTransparency = 1,
+            Text = "  " .. Dropdown.Name,
+            TextColor3 = Library.Theme.DimText,
+            TextSize = 14,
+            FontFace = Library.Font,
             TextXAlignment = Enum.TextXAlignment.Left,
             BorderSizePixel = 0
         }):AddToTheme({ TextColor3 = "DimText" })
 
-        Items.Back = Library:Create("TextButton", {
-            Parent = Items.Holder.Instance,
+        Items.Main = Library:Create("TextButton", {
+            Parent = Items.Container.Instance,
             Name = "\0",
+            Position = UDim2.new(0, 0, 0, 20),
+            Size = UDim2.new(1, 0, 0, 26),
+            BackgroundColor3 = Library.Theme.Element,
             Text = "",
             AutoButtonColor = false,
-            Position = UDim2.new(0, 12, 0, 28),
-            Size = UDim2.new(1, -24, 0, 25),
-            BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.DropdownBack
-        }):AddToTheme({ BackgroundColor3 = "DropdownBack" })
+            BorderSizePixel = 0
+        }):AddToTheme({ BackgroundColor3 = "Element" })
 
         Library:Create("UICorner", {
-            Parent = Items.Back.Instance,
+            Parent = Items.Main.Instance,
             CornerRadius = UDim.new(0, 4)
         })
 
-        Items.Selected = Library:Create("TextLabel", {
-            Parent = Items.Back.Instance,
+        AddSubtleGradient(Items.Main.Instance, 90)
+
+        Items.SelectedText = Library:Create("TextLabel", {
+            Parent = Items.Main.Instance,
             Name = "\0",
-            FontFace = Library.Font,
-            TextColor3 = Library.Theme.Text,
-            Text = "-",
-            TextSize = 14,
+            Position = UDim2.new(0, 12, 0, 0),
+            Size = UDim2.new(1, -24, 1, 0),
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 10, 0, 0),
-            Size = UDim2.new(1, -34, 1, 0),
+            Text = "...",
+            TextColor3 = Library.Theme.DimText,
+            TextSize = 14,
+            FontFace = Library.Font,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             BorderSizePixel = 0
-        }):AddToTheme({ TextColor3 = "Text" })
+        }):AddToTheme({ TextColor3 = "DimText" })
 
-        Items.Arrow = Library:Create("ImageLabel", {
-            Parent = Items.Back.Instance,
+        Items.Icon = Library:Create("ImageLabel", {
+            Parent = Items.Main.Instance,
             Name = "\0",
-            ImageColor3 = Library.Theme.DimText,
-            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -20, 0.5, 0),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Size = UDim2.new(0, 10, 0, 10),
             BackgroundTransparency = 1,
-            Position = UDim2.new(1, -8, 0.5, 0),
-            Size = UDim2.new(0, 14, 0, 14),
+            Image = "rbxassetid://12338898398",
+            ImageColor3 = Library.Theme.DimText,
+            Rotation = 0,
             BorderSizePixel = 0
         }):AddToTheme({ ImageColor3 = "DimText" })
-        ApplyIcon(Items.Arrow.Instance, "127296511745226")
 
-        Items.Opened = Library:Create("Frame", {
-            Parent = Library.UnusedHolder.Instance,
+        local MainFrame = Self.Window and Self.Window.Items and Self.Window.Items.MainFrame
+            and Self.Window.Items.MainFrame.Instance or Library.Holder.Instance
+
+        Items.DropFrame = Library:Create("Frame", {
+            Parent = MainFrame,
             Name = "\0",
+            Size = UDim2.new(0, 0, 0, 0),
+            Position = UDim2.new(0, 0, 0, 0),
+            BackgroundColor3 = Library.Theme.Element,
             Visible = false,
+            ZIndex = 200,
             ClipsDescendants = true,
-            Size = UDim2.new(0, 218, 0, 0),
-            ZIndex = 50,
-            BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.DropdownBack
-        }):AddToTheme({ BackgroundColor3 = "DropdownBack" })
+            BorderSizePixel = 0
+        }):AddToTheme({ BackgroundColor3 = "Element" })
 
         Library:Create("UICorner", {
-            Parent = Items.Opened.Instance,
+            Parent = Items.DropFrame.Instance,
             CornerRadius = UDim.new(0, 4)
         })
 
-        local SearchHeight = Dropdown.SearchBarEnabled and 30 or 0
+        Items.SearchBg = Library:Create("Frame", {
+            Parent = Items.DropFrame.Instance,
+            Name = "\0",
+            Size = UDim2.new(1, -12, 0, 24),
+            Position = UDim2.new(0, 6, 0, 6),
+            BackgroundColor3 = Library.Theme.Background,
+            BorderSizePixel = 0,
+            BackgroundTransparency = 1,
+            ZIndex = 201
+        }):AddToTheme({ BackgroundColor3 = "Background" })
 
-        if Dropdown.SearchBarEnabled then
-            Items.SearchBack = Library:Create("Frame", {
-                Parent = Items.Opened.Instance,
-                Name = "\0",
-                Position = UDim2.new(0, 6, 0, 6),
-                Size = UDim2.new(1, -12, 0, 22),
-                ZIndex = 51,
-                BorderSizePixel = 0,
-                BackgroundColor3 = Library.Theme.DropdownSelected
-            }):AddToTheme({ BackgroundColor3 = "DropdownSelected" })
+        Library:Create("UICorner", {
+            Parent = Items.SearchBg.Instance,
+            CornerRadius = UDim.new(0, 4)
+        })
 
-            Library:Create("UICorner", {
-                Parent = Items.SearchBack.Instance,
-                CornerRadius = UDim.new(0, 4)
-            })
+        AddSubtleGradient(Items.SearchBg.Instance, 90)
 
-            Items.SearchInput = Library:Create("TextBox", {
-                Parent = Items.SearchBack.Instance,
-                Name = "\0",
-                FontFace = Library.Font,
-                TextColor3 = Library.Theme.Text,
-                PlaceholderColor3 = Library.Theme.DimText,
-                PlaceholderText = "Search...",
-                Text = "",
-                TextSize = 14,
-                ClearTextOnFocus = false,
-                CursorPosition = -1,
-                AnchorPoint = Vector2.new(0, 0.5),
-                Position = UDim2.new(0, 8, 0.5, 0),
-                Size = UDim2.new(1, -16, 1, 0),
-                BackgroundTransparency = 1,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                ZIndex = 51,
-                BorderSizePixel = 0
-            }):AddToTheme({ TextColor3 = "Text", PlaceholderColor3 = "DimText" })
-        end
+        Items.SearchInput = Library:Create("TextBox", {
+            Parent = Items.SearchBg.Instance,
+            Name = "\0",
+            Size = UDim2.new(1, -16, 1, 0),
+            Position = UDim2.new(0, 8, 0, -4),
+            BackgroundTransparency = 1,
+            Text = "",
+            PlaceholderText = "Search...",
+            TextColor3 = Library.Theme.Text,
+            PlaceholderColor3 = Library.Theme.DimText,
+            TextSize = 13,
+            FontFace = Library.Font,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ClearTextOnFocus = false,
+            TextTransparency = 1,
+            ZIndex = 202,
+            BorderSizePixel = 0
+        }):AddToTheme({ TextColor3 = "Text", PlaceholderColor3 = "DimText" })
 
         Items.Scroll = Library:Create("ScrollingFrame", {
-            Parent = Items.Opened.Instance,
+            Parent = Items.DropFrame.Instance,
             Name = "\0",
-            ClipsDescendants = true,
-            ScrollBarImageTransparency = 0,
-            ScrollBarThickness = 3,
-            ScrollBarImageColor3 = Library.Theme.Accent,
-            Selectable = false,
-            Active = true,
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            CanvasSize = UDim2.new(0, 0, 0, 0),
-            Position = UDim2.new(0, 0, 0, SearchHeight),
-            Size = UDim2.new(1, 0, 1, -SearchHeight),
-            ZIndex = 50,
+            Size = UDim2.new(1, 0, 1, -36),
+            Position = UDim2.new(0, 0, 0, 32),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0
-        }):AddToTheme({ ScrollBarImageColor3 = "Accent" })
+            ScrollBarThickness = 0,
+            BorderSizePixel = 0,
+            ZIndex = 201,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            Active = true,
+            Selectable = false
+        })
 
         Library:Create("UIListLayout", {
             Parent = Items.Scroll.Instance,
             SortOrder = Enum.SortOrder.LayoutOrder
         })
 
-        if Dropdown.SearchBarEnabled then
-            Library:Connect(Items.SearchInput.Instance:GetPropertyChangedSignal("Text"), function()
-                local Query = string.lower(Items.SearchInput.Instance.Text)
-                local Shown = 0
-                for _, Data in Dropdown.Order do
-                    local Match = Query == "" or string.find(string.lower(Data.Name), Query, 1, true) ~= nil
-                    Data.Row.Instance.Visible = Match
-                    if Match then Shown += 1 end
-                end
-                Dropdown:RefreshCorners()
-                if Dropdown.IsOpen then
-                    local Current = Items.Opened.Instance.Size
-                    Items.Opened:Tween({ Size = UDim2.new(Current.X.Scale, Current.X.Offset, 0, 30 + math.min(Shown * 25, 125)) }, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
-                end
-            end)
-        end
-
         AddDivider(Self, Items.Holder.Instance)
 
+        Items.Back = Items.Main
+        Items.Selected = Items.SelectedText
+        Items.Arrow = Items.Icon
+        Items.Opened = Items.DropFrame
+        Items.Name = Items.Title
+        Items.SearchBack = Items.SearchBg
         Dropdown.Items = Items
 
-        Items.Back:OnHover(function()
-            Items.Back:Tween({ BackgroundColor3 = Library.Theme.DropdownSelected })
-        end, function()
-            Items.Back:Tween({ BackgroundColor3 = Library.Theme.DropdownBack })
+        local Open = false
+        local isTweening = false
+        local OptionBtns = { }
+
+        local function GetScale()
+            local Scale = Library:GetScreenScale()
+            if type(Scale) ~= "number" or Scale <= 0 then Scale = 1 end
+            return Scale
+        end
+
+        local function TargetWidth()
+            local Scale = GetScale()
+            local Width = Items.Main.Instance.AbsoluteSize.X / Scale
+            if Width <= 0 then
+                Width = Items.Container.Instance.AbsoluteSize.X / Scale
+            end
+            if Width <= 0 then Width = 180 end
+            return Width
+        end
+
+        local function ParentIsShown()
+            if MainFrame:IsA("GuiObject") then
+                return MainFrame.Visible
+            end
+            return true
+        end
+
+        function Dropdown:UpdatePosition()
+            local MainObj = Items.Main.Instance
+            local Scale = GetScale()
+            local AbsPos = MainObj.AbsolutePosition
+            local AbsSize = MainObj.AbsoluteSize
+            local ParentObj = Items.DropFrame.Instance.Parent
+            if ParentObj and ParentObj ~= Library.Holder.Instance then
+                local Base = ParentObj.AbsolutePosition
+                Items.DropFrame.Instance.Position = UDim2.fromOffset(
+                    (AbsPos.X - Base.X) / Scale,
+                    (AbsPos.Y + AbsSize.Y - Base.Y + 4) / Scale
+                )
+            else
+                Items.DropFrame.Instance.Position = UDim2.fromOffset(
+                    AbsPos.X / Scale,
+                    (AbsPos.Y + AbsSize.Y + 4 + GuiInset) / Scale
+                )
+            end
+            local visibleCount = 0
+            for _, Data in ipairs(OptionBtns) do
+                if Data.visible ~= false then visibleCount += 1 end
+            end
+            Items.Scroll.Instance.CanvasSize = UDim2.new(0, 0, 0, visibleCount * 24)
+        end
+
+        local function FilterOptions()
+            local Query = string.lower(Items.SearchInput.Instance.Text or "")
+            local visibleCount = 0
+            for _, Data in ipairs(OptionBtns) do
+                local OptText = string.lower(Data.text)
+                local Match = Query == "" or string.find(OptText, Query, 1, true) ~= nil
+                Data.visible = Match
+                if Match then
+                    visibleCount += 1
+                    Data.btn:Tween({
+                        Size = UDim2.new(1, 0, 0, 24),
+                        TextTransparency = 0
+                    }, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                else
+                    Data.btn:Tween({
+                        Size = UDim2.new(1, 0, 0, 0),
+                        TextTransparency = 1
+                    }, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                end
+            end
+            if Open and not isTweening then
+                local targetHeight = math.clamp(visibleCount * 24 + 38, 38, 180)
+                Items.DropFrame:Tween({
+                    Size = UDim2.new(0, TargetWidth(), 0, targetHeight)
+                }, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                Items.Scroll.Instance.CanvasSize = UDim2.new(0, 0, 0, visibleCount * 24)
+            end
+        end
+
+        Library:Connect(Items.SearchInput.Instance:GetPropertyChangedSignal("Text"), FilterOptions)
+
+        function Dropdown:SetOpen(Bool)
+            if Bool == nil then Bool = not Open end
+            if isTweening or Bool == Open then return end
+            isTweening = true
+
+            if Bool then
+                Items.SearchInput.Instance.Text = ""
+                Open = true
+                Dropdown.IsOpen = true
+
+                for _, Value in Library.OpenFrames do
+                    if Value ~= Dropdown and Value.SetOpen then
+                        Value:SetOpen(false)
+                    end
+                end
+                Library.OpenFrames[Dropdown] = Dropdown
+
+                Items.DropFrame.Instance.Visible = true
+                Dropdown:UpdatePosition()
+                Items.DropFrame.Instance.Size = UDim2.new(0, TargetWidth(), 0, 0)
+
+                local visibleCount = 0
+                for _, Data in ipairs(OptionBtns) do
+                    if Data.visible ~= false then visibleCount += 1 end
+                end
+                local targetHeight = math.clamp(visibleCount * 24 + 38, 38, 180)
+
+                Items.Icon:Tween({ Rotation = 180 }, TweenInfo.new(0.3))
+                Items.SearchBg.Instance.BackgroundTransparency = 1
+                Items.SearchInput.Instance.TextTransparency = 1
+                Items.SearchInput.Instance.Position = UDim2.new(0, 8, 0, -4)
+                Items.SearchBg:Tween({ BackgroundTransparency = 0 },
+                    TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                Items.SearchInput:Tween({ TextTransparency = 0, Position = UDim2.new(0, 8, 0, 0) },
+                    TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                local Tween = Items.DropFrame:Tween({ Size = UDim2.new(0, TargetWidth(), 0, targetHeight) },
+                    TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                Library:Connect(Tween.Completed, function()
+                    if Open then isTweening = false end
+                end)
+            else
+                Open = false
+                Dropdown.IsOpen = false
+                Library.OpenFrames[Dropdown] = nil
+
+                Items.Icon:Tween({ Rotation = 0 }, TweenInfo.new(0.3))
+                Items.SearchBg:Tween({ BackgroundTransparency = 1 },
+                    TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In))
+                Items.SearchInput:Tween({ TextTransparency = 1, Position = UDim2.new(0, 8, 0, -4) },
+                    TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In))
+                local Tween = Items.DropFrame:Tween({ Size = UDim2.new(0, TargetWidth(), 0, 0) },
+                    TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+                Library:Connect(Tween.Completed, function()
+                    if not Open then
+                        Items.DropFrame.Instance.Visible = false
+                        isTweening = false
+                    end
+                end)
+            end
+        end
+
+        Items.Main:Connect("MouseButton1Click", function()
+            Dropdown:SetOpen(not Dropdown.IsOpen)
         end)
 
-        local function UpdateDisplay()
-            if Dropdown.Multi then
-                Items.Selected.Instance.Text = #Dropdown.Value > 0 and table.concat(Dropdown.Value, ", ") or "-"
-            else
-                Items.Selected.Instance.Text = Dropdown.Value or "-"
-            end
-        end
-
-        function Dropdown:AddOption(Option)
-            local Row = Library:Create("Frame", {
-                Parent = Items.Scroll.Instance,
-                Name = "\0",
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 25),
-                ZIndex = 50,
-                BorderSizePixel = 0,
-                BackgroundColor3 = Library.Theme.DropdownSelected
-            }):AddToTheme({ BackgroundColor3 = "DropdownSelected" })
-
-            local Button = Library:Create("TextButton", {
-                Parent = Row.Instance,
-                Name = "\0",
-                Text = "",
-                AutoButtonColor = false,
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 1, 0),
-                ZIndex = 51,
-                BorderSizePixel = 0
-            })
-
-            local Text = Library:Create("TextLabel", {
-                Parent = Row.Instance,
-                Name = "\0",
-                FontFace = Library.Font,
-                TextColor3 = Library.Theme.DimText,
-                Text = Option,
-                TextSize = 15,
-                BackgroundTransparency = 1,
-                Position = UDim2.new(0, 10, 0, 0),
-                Size = UDim2.new(1, -10, 1, 0),
-                TextXAlignment = Enum.TextXAlignment.Left,
-                ZIndex = 51,
-                BorderSizePixel = 0
-            }):AddToTheme({ TextColor3 = "DimText" })
-
-            local Check = Library:Create("ImageLabel", {
-                Parent = Row.Instance,
-                Name = "\0",
-                ImageColor3 = Library.Theme.Accent,
-                ImageTransparency = 1,
-                BackgroundTransparency = 1,
-                Position = UDim2.new(0, 10, 0, 7),
-                Size = UDim2.new(0, 12, 0, 12),
-                ZIndex = 51,
-                BorderSizePixel = 0
-            }):AddToTheme({ ImageColor3 = "Accent" })
-            ApplyIcon(Check.Instance, "10709790644")
-
-            local Data = { Name = Option, Selected = false, Row = Row, Text = Text, Check = Check }
-
-            function Data:Toggle(Active)
-                Data.Selected = Active
-                if Active then
-                    Text:ChangeItemTheme({ TextColor3 = "Text" })
-                    Row:Tween({ BackgroundTransparency = 0 })
-                    Text:Tween({ TextColor3 = Library.Theme.Text, Position = UDim2.new(0, 30, 0, 0) })
-                    Check:Tween({ ImageTransparency = 0 })
-                else
-                    Text:ChangeItemTheme({ TextColor3 = "DimText" })
-                    Row:Tween({ BackgroundTransparency = 1 })
-                    Text:Tween({ TextColor3 = Library.Theme.DimText, Position = UDim2.new(0, 10, 0, 0) })
-                    Check:Tween({ ImageTransparency = 1 })
+        Library:Connect(UserInputService.InputBegan, function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                if Open and not isTweening then
+                    local mx, my = Input.Position.X, Input.Position.Y
+                    local p0 = Items.DropFrame.Instance.AbsolutePosition
+                    local s0 = Items.DropFrame.Instance.AbsoluteSize
+                    local p1 = Items.Main.Instance.AbsolutePosition
+                    local s1 = Items.Main.Instance.AbsoluteSize
+                    if not (mx >= p0.X and mx <= p0.X + s0.X and my >= p0.Y and my <= p0.Y + s0.Y) and
+                       not (mx >= p1.X and mx <= p1.X + s1.X and my >= p1.Y and my <= p1.Y + s1.Y) then
+                        Dropdown:SetOpen(false)
+                    end
                 end
             end
+        end)
 
-            Button:Connect("MouseButton1Down", function()
+        function Dropdown:RefreshSelection()
+            for _, Data in ipairs(OptionBtns) do
+                local Selected
                 if Dropdown.Multi then
-                    local Index = table.find(Dropdown.Value, Option)
-                    if Index then
-                        table.remove(Dropdown.Value, Index)
-                        Data:Toggle(false)
-                    else
-                        table.insert(Dropdown.Value, Option)
-                        Data:Toggle(true)
-                    end
+                    Selected = type(Dropdown.Value) == "table" and table.find(Dropdown.Value, Data.value) ~= nil
                 else
-                    Dropdown.Value = Option
-                    for _, Other in Dropdown.OptionData do
-                        Other:Toggle(Other == Data)
-                    end
+                    Selected = Dropdown.Value == Data.value
                 end
-
-                if Dropdown.Flag then
-                    Library.Flags[Dropdown.Flag] = Dropdown.Value
-                end
-
-                UpdateDisplay()
-                Library:SafeCall(Dropdown.Callback, Dropdown.Value)
-            end)
-
-            Data:Toggle(false)
-            Dropdown.OptionData[Option] = Data
-            table.insert(Dropdown.Order, Data)
-            Dropdown:RefreshCorners()
-            return Data
+                Data.selected = Selected
+                Data.btn:ChangeItemTheme({ TextColor3 = Selected and "Text" or "DimText" })
+                Data.btn:Tween({ TextColor3 = Selected and Library.Theme.Text or Library.Theme.DimText })
+            end
         end
 
-        function Dropdown:RefreshCorners()
-            local Visible = { }
-            for _, Data in Dropdown.Order do
-                if Data.Row.Instance.Visible then
-                    table.insert(Visible, Data)
-                end
+        function Dropdown:RefreshOptions(newList)
+            if newList then Dropdown.Options = newList end
+
+            for _, Data in ipairs(OptionBtns) do
+                Data.btn.Instance:Destroy()
             end
-            for _, Data in Dropdown.Order do
-                local Edge = (Visible[1] == Data) or (Visible[#Visible] == Data)
-                if Edge and not Data.Corner then
-                    Data.Corner = Library:Create("UICorner", {
-                        Parent = Data.Row.Instance,
-                        CornerRadius = UDim.new(0, 4)
-                    })
-                elseif not Edge and Data.Corner then
-                    Data.Corner.Instance:Destroy()
-                    Data.Corner = nil
-                end
+            table.clear(OptionBtns)
+            table.clear(Dropdown.Order)
+            table.clear(Dropdown.OptionData)
+
+            for _, Opt in ipairs(Dropdown.Options) do
+                local Btn = Library:Create("TextButton", {
+                    Parent = Items.Scroll.Instance,
+                    Name = "\0",
+                    Size = UDim2.new(1, 0, 0, 24),
+                    BackgroundTransparency = 1,
+                    Text = "   " .. tostring(Opt),
+                    TextColor3 = Library.Theme.DimText,
+                    TextSize = 13,
+                    FontFace = Library.Font,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    ZIndex = 202,
+                    ClipsDescendants = true,
+                    AutoButtonColor = false,
+                    BorderSizePixel = 0
+                }):AddToTheme({ TextColor3 = "DimText" })
+
+                local Data = { btn = Btn, text = tostring(Opt), value = Opt, visible = true, selected = false }
+
+                Btn:Connect("MouseButton1Click", function()
+                    if Dropdown.Multi then
+                        local List = type(Dropdown.Value) == "table" and Dropdown.Value or { }
+                        local Index = table.find(List, Opt)
+                        if Index then
+                            table.remove(List, Index)
+                        else
+                            table.insert(List, Opt)
+                        end
+                        Dropdown:Set(List)
+                    else
+                        Dropdown:Set(Opt)
+                        Dropdown:SetOpen(false)
+                    end
+                end)
+
+                table.insert(OptionBtns, Data)
+                Dropdown.OptionData[Opt] = Data
+                table.insert(Dropdown.Order, Data)
             end
+
+            Dropdown:RefreshSelection()
+            FilterOptions()
         end
 
         function Dropdown:Set(Value)
             if Dropdown.Multi then
-                if type(Value) ~= "table" then return end
-                Dropdown.Value = Value
-                for _, Data in Dropdown.OptionData do
-                    Data:Toggle(table.find(Value, Data.Name) ~= nil)
+                local List = { }
+                if type(Value) == "table" then
+                    for _, Item in ipairs(Value) do
+                        table.insert(List, Item)
+                    end
+                elseif Value ~= nil then
+                    table.insert(List, Value)
+                end
+                Dropdown.Value = List
+                if #List > 0 then
+                    local Parts = { }
+                    for _, Item in ipairs(List) do
+                        table.insert(Parts, tostring(Item))
+                    end
+                    Items.SelectedText.Instance.Text = table.concat(Parts, ", ")
+                else
+                    Items.SelectedText.Instance.Text = "..."
                 end
             else
-                if not Dropdown.OptionData[Value] then return end
                 Dropdown.Value = Value
-                for _, Data in Dropdown.OptionData do
-                    Data:Toggle(Data.Name == Value)
-                end
+                Items.SelectedText.Instance.Text = Value ~= nil and tostring(Value) or "..."
             end
+
+            Dropdown:RefreshSelection()
 
             if Dropdown.Flag then
                 Library.Flags[Dropdown.Flag] = Dropdown.Value
             end
 
-            UpdateDisplay()
             Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+        end
+
+        Dropdown.set = function(Value)
+            Dropdown:Set(Value)
         end
 
         function Dropdown:Get()
             return Dropdown.Value
         end
 
+        function Dropdown:AddOption(Option)
+            table.insert(Dropdown.Options, Option)
+            Dropdown:RefreshOptions(Dropdown.Options)
+            return Dropdown.OptionData[Option]
+        end
+
         function Dropdown:RemoveOption(Name)
-            local Data = Dropdown.OptionData[Name]
-            if Data then
-                local Index = table.find(Dropdown.Order, Data)
-                if Index then table.remove(Dropdown.Order, Index) end
-                Data.Row.Instance:Destroy()
-                Dropdown.OptionData[Name] = nil
-                Dropdown:RefreshCorners()
+            for Index, Option in ipairs(Dropdown.Options) do
+                if Option == Name then
+                    table.remove(Dropdown.Options, Index)
+                    break
+                end
             end
+            Dropdown:RefreshOptions(Dropdown.Options)
         end
 
         function Dropdown:Refresh(List)
-            for Name in Dropdown.OptionData do
-                Dropdown:RemoveOption(Name)
-            end
-            Dropdown.Options = List
-            for _, Option in List do
-                Dropdown:AddOption(Option)
-            end
-            UpdateDisplay()
+            Dropdown.Options = List or { }
+            Dropdown:RefreshOptions(Dropdown.Options)
         end
 
-        local function TargetSize()
-            local Scale = Library:GetScreenScale()
-            return UDim2.new(0, Items.Back.Instance.AbsoluteSize.X / Scale, 0, (Dropdown.SearchBarEnabled and 30 or 0) + math.min(#Dropdown.Options * 25, 125))
-        end
+        Dropdown:RefreshOptions(Dropdown.Options)
 
-        local function PopupPosition(ExtraY)
-            local Scale = Library:GetScreenScale()
-            return UDim2.fromOffset(Items.Back.Instance.AbsolutePosition.X / Scale, (Items.Back.Instance.AbsolutePosition.Y + Items.Back.Instance.AbsoluteSize.Y + GuiInset + (ExtraY or 0)) / Scale)
-        end
-
-        function Dropdown:SetOpen(Bool)
-            if Dropdown.Debounce then return end
-
-            Dropdown.IsOpen = Bool
-            Dropdown.Debounce = true
-            Items.Arrow:Tween({ Rotation = Bool and 180 or 0 })
-
-            if Bool then
-                Items.Opened.Instance.Parent = Library.Holder.Instance
-                Items.Opened.Instance.Size = TargetSize()
-                Items.Opened.Instance.Position = PopupPosition(0)
-                Items.Opened.Instance.Visible = true
-                Items.Opened:Tween({ Position = PopupPosition(10) })
-
-                for _, Value in Library.OpenFrames do
-                    if Value ~= Dropdown then Value:SetOpen(false) end
-                end
-
-                Library.OpenFrames[Dropdown] = Dropdown
-
-                Items.Opened:FadeDescendants(true, function()
-                    Dropdown.Debounce = false
-                end)
-            else
-                Library.OpenFrames[Dropdown] = nil
-
-                local Current = Items.Opened.Instance.Position
-                Items.Opened:Tween({ Position = UDim2.new(Current.X.Scale, Current.X.Offset, Current.Y.Scale, Current.Y.Offset - 10) })
-                Items.Opened:FadeDescendants(false, function()
-                    Dropdown.Debounce = false
-                    Items.Opened.Instance.Parent = Library.UnusedHolder.Instance
-                end)
-            end
-        end
-
-        Items.Back:Connect("MouseButton1Down", function()
-            Dropdown:SetOpen(not Dropdown.IsOpen)
-        end)
-
-        Library:Connect(UserInputService.InputBegan, function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                if Dropdown.IsOpen and not Items.Opened:IsMouseOverFrame() and not Items.Back:IsMouseOverFrame() then
-                    Dropdown:SetOpen(false)
-                end
-            end
-        end)
-
-        for _, Option in Dropdown.Options do
-            Dropdown:AddOption(Option)
-        end
-
-        if Dropdown.Default then
+        if Dropdown.Default ~= nil then
             Dropdown:Set(Dropdown.Default)
         end
 
@@ -3186,6 +3358,17 @@ local Library = { } do
                 Dropdown:Set(Value)
             end
         end
+
+        Library:Connect(RunService.RenderStepped, function()
+            if Open or isTweening then
+                if Items.Main.Instance:IsDescendantOf(MainFrame) and ParentIsShown() then
+                    Dropdown:UpdatePosition()
+                end
+            end
+            if Open and not isTweening and (not Items.Main.Instance:IsDescendantOf(MainFrame) or not ParentIsShown()) then
+                Dropdown:SetOpen(false)
+            end
+        end)
 
         return setmetatable(Dropdown, Library)
     end
@@ -3216,54 +3399,47 @@ local Library = { } do
         Items.Button = Library:Create("TextButton", {
             Parent = Items.Holder.Instance,
             Name = "\0",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, 9),
-            Size = UDim2.new(1, -24, 0, 28),
-            BorderSizePixel = 0,
-            BackgroundColor3 = Library.Theme.DropdownBack
-        }):AddToTheme({ BackgroundColor3 = "DropdownBack" })
+            Position = UDim2.new(0.5, 0, 0, 8),
+            Size = UDim2.new(1, -24, 0, 30),
+            BackgroundColor3 = Library.Theme.Element,
+            Text = Button.Name,
+            TextColor3 = Library.Theme.DimText,
+            TextSize = 14,
+            FontFace = Library.Font,
+            AutoButtonColor = false,
+            BorderSizePixel = 0
+        }):AddToTheme({ BackgroundColor3 = "Element", TextColor3 = "DimText" })
 
         Library:Create("UICorner", {
             Parent = Items.Button.Instance,
             CornerRadius = UDim.new(0, 4)
         })
 
-        Items.Text = Library:Create("TextLabel", {
-            Parent = Items.Button.Instance,
-            Name = "\0",
-            FontFace = Library.Font,
-            TextColor3 = Library.Theme.Text,
-            Text = Button.Name,
-            TextSize = 14,
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 1, 0),
-            BorderSizePixel = 0
-        }):AddToTheme({ TextColor3 = "Text" })
-
+        AddSubtleGradient(Items.Button.Instance, 90)
         AddDivider(Self, Items.Holder.Instance)
 
+        Items.Text = Items.Button
         Button.Items = Items
 
-        Items.Button:OnHover(function()
-            Items.Button:Tween({ BackgroundColor3 = Library.Theme.DropdownSelected })
-        end, function()
-            Items.Button:Tween({ BackgroundColor3 = Library.Theme.DropdownBack })
-        end)
-
         function Button:Press()
-            Items.Button:Tween({ BackgroundColor3 = Library.Theme.Accent })
-            task.wait(0.12)
-            Items.Button:Tween({ BackgroundColor3 = Library.Theme.DropdownBack })
+            Items.Button:Tween({
+                BackgroundColor3 = Library.Theme.Selected,
+                TextColor3 = Library.Theme.Text
+            }, TweenInfo.new(0.1))
+            task.wait(0.1)
+            Items.Button:Tween({
+                BackgroundColor3 = Library.Theme.Element,
+                TextColor3 = Library.Theme.DimText
+            }, TweenInfo.new(0.2))
             Library:SafeCall(Button.Callback)
         end
 
         function Button:SetText(Text)
-            Items.Text.Instance.Text = tostring(Text)
+            Items.Button.Instance.Text = tostring(Text)
         end
 
-        Items.Button:Connect("MouseButton1Down", function()
+        Items.Button:Connect("MouseButton1Click", function()
             Button:Press()
         end)
 
