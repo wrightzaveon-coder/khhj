@@ -1788,7 +1788,7 @@ local Library = { } do
             end)
         end
 
-        Items.SearchBox.Instance.FocusGained:Connect(function()
+        Items.SearchBox.Instance.Focused:Connect(function()
             Library:Tween({ Color = Library.Theme.Accent, Transparency = 0.2 }, TweenInfo.new(0.1), Items.SearchStroke.Instance)
             local Current = Items.SearchBox.Instance.Text
             if (Current:match("^%s*(.-)%s*$") or "") ~= "" then
@@ -8810,7 +8810,7 @@ local Library = { } do
         Input.FocusLost:Connect(function(Enter)
             if Enter then Submit() end
         end)
-        Input.FocusGained:Connect(function()
+        Input.Focused:Connect(function()
             InputStroke.Color = Library.Theme.Accent
             InputStroke.Transparency = 0.1
         end)
