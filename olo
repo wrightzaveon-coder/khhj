@@ -861,6 +861,7 @@ local Library = { } do
             Name = Params.Name or Params.name or "ARCANE",
             User = Params.User or Params.user or LocalPlayer.Name,
             Logo = Params.Logo or Params.logo or "72939878637463",
+            LogoSize = Params.LogoSize or Params.logosize or Params.logoSize,
             IsOpen = true,
             Pages = { },
             Items = { }
@@ -886,46 +887,54 @@ local Library = { } do
             CornerRadius = UDim.new(0, 10)
         })
 
-        -- Accent glow around the window (layered strokes fading outward).
+        -- Soft accent glow behind the window (layered blurred glow image, no outline strokes).
         Items.Glow = { }
+        Items.GlowContainer = Library:Create("Frame", {
+            Parent = Library.Holder.Instance,
+            Name = "\0",
+            AnchorPoint = Vector2.new(0, 0),
+            Position = Items.MainFrame.Instance.Position,
+            Size = Items.MainFrame.Instance.Size,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 0,
+            ClipsDescendants = false
+        })
         do
             local GlowLayers = {
-                { Grow = 2, Thickness = 2, Transparency = 0.55, Radius = 11 },
-                { Grow = 5, Thickness = 3, Transparency = 0.72, Radius = 12 },
-                { Grow = 9, Thickness = 5, Transparency = 0.84, Radius = 14 },
-                { Grow = 14, Thickness = 7, Transparency = 0.92, Radius = 17 }
+                { Pad = 10, Transparency = 0.45 },
+                { Pad = 20, Transparency = 0.62 },
+                { Pad = 32, Transparency = 0.78 }
             }
 
             for Index, Layer in ipairs(GlowLayers) do
-                local Glow = Library:Create("Frame", {
-                    Parent = Items.MainFrame.Instance,
+                local Glow = Library:Create("ImageLabel", {
+                    Parent = Items.GlowContainer.Instance,
                     Name = "\0",
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.fromScale(0.5, 0.5),
-                    Size = UDim2.new(1, Layer.Grow * 2, 1, Layer.Grow * 2),
+                    Size = UDim2.new(1, Layer.Pad * 2, 1, Layer.Pad * 2),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
-                    ZIndex = 1
-                })
+                    Image = "rbxassetid://112971167999062",
+                    ImageColor3 = Library.Theme.Accent,
+                    ImageTransparency = Layer.Transparency,
+                    ScaleType = Enum.ScaleType.Stretch,
+                    ZIndex = 0
+                }):AddToTheme({ ImageColor3 = "Accent" })
 
-                Library:Create("UICorner", {
-                    Parent = Glow.Instance,
-                    CornerRadius = UDim.new(0, Layer.Radius)
-                })
-
-                local GlowStroke = Library:Create("UIStroke", {
-                    Parent = Glow.Instance,
-                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                    Thickness = Layer.Thickness,
-                    Transparency = Layer.Transparency,
-                    ZIndex = 1,
-                    Color = Library.Theme.Accent
-                }):AddToTheme({ Color = "Accent" })
-
-                Glow.Stroke = GlowStroke
                 table.insert(Items.Glow, Glow)
             end
         end
+
+        Library:Connect(RunService.RenderStepped, function()
+            local Main = Items.MainFrame.Instance
+            local Container = Items.GlowContainer.Instance
+            if not Main or not Container then return end
+            Container.Position = Main.Position
+            Container.Size = Main.Size
+            Container.Visible = Main.Visible
+        end)
 
         Items.TopBar = Library:Create("Frame", {
             Parent = Items.MainFrame.Instance,
@@ -943,12 +952,20 @@ local Library = { } do
 
         Items.MainFrame:MakeDraggable(Items.TopBar.Instance)
 
+        local LogoWidth, LogoHeight = 27, 20
+        local LogoY = 10
+        if Window.LogoSize and tonumber(Window.LogoSize) then
+            LogoWidth = math.max(tonumber(Window.LogoSize) or 27, 8)
+            LogoHeight = math.max(math.floor(LogoWidth * 20 / 27 + 0.5), 6)
+            LogoY = math.floor((37 - LogoHeight) / 2)
+        end
+
         Items.Logo = Library:Create("ImageLabel", {
             Parent = Items.TopBar.Instance,
             Name = "\0",
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 10, 0, 10),
-            Size = UDim2.new(0, 27, 0, 20),
+            Position = UDim2.new(0, 10, 0, LogoY),
+            Size = UDim2.new(0, LogoWidth, 0, LogoHeight),
             BorderSizePixel = 0
         })
         ApplyIcon(Items.Logo.Instance, Window.Logo)
@@ -957,15 +974,15 @@ local Library = { } do
             Parent = Items.TopBar.Instance,
             Name = "\0",
             FontFace = Library.Font,
-            TextColor3 = Library.Theme.Accent,
+            TextColor3 = Color3.fromRGB(255, 255, 255),
             Text = Window.Name,
             TextSize = 16,
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 46, 0, 0),
+            Position = UDim2.new(0, 10 + LogoWidth + 9, 0, 0),
             Size = UDim2.new(0, 200, 1, 0),
             TextXAlignment = Enum.TextXAlignment.Left,
             BorderSizePixel = 0
-        }):AddToTheme({ TextColor3 = "Accent" })
+        })
 
         Items.User = Library:Create("TextLabel", {
             Parent = Items.TopBar.Instance,
@@ -1013,7 +1030,7 @@ local Library = { } do
             Parent = Items.TopBar.Instance,
             Name = "\0",
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, 14, 0, 18),
+            Position = UDim2.new(0.5, 28, 0, 18),
             Size = UDim2.fromOffset(SearchWidth, 26),
             BackgroundTransparency = 0,
             ZIndex = 6,
@@ -1050,8 +1067,8 @@ local Library = { } do
                 TextXAlignment = Enum.TextXAlignment.Center,
                 TextYAlignment = Enum.TextYAlignment.Center,
                 ZIndex = 8,
-                TextColor3 = Library.Theme.DimText
-            }):AddToTheme({ TextColor3 = "DimText" })
+                TextColor3 = Library.Theme.Accent
+            }):AddToTheme({ TextColor3 = "Accent" })
         else
             Library:Create("ImageLabel", {
                 Parent = SearchFrame.Instance,
@@ -1064,8 +1081,8 @@ local Library = { } do
                 Position = UDim2.new(0, 8, 0.5, 0),
                 Size = UDim2.fromOffset(13, 13),
                 ZIndex = 8,
-                ImageColor3 = Library.Theme.DimText
-            }):AddToTheme({ ImageColor3 = "DimText" })
+                ImageColor3 = Library.Theme.Accent
+            }):AddToTheme({ ImageColor3 = "Accent" })
         end
 
         local SearchBox = Library:Create("TextBox", {
@@ -1108,7 +1125,7 @@ local Library = { } do
             Parent = Items.MainFrame.Instance,
             Name = "\0",
             AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 14, 0, 35),
+            Position = UDim2.new(0.5, 28, 0, 35),
             Size = UDim2.fromOffset(SearchPanelWidth, 0),
             BackgroundTransparency = 0,
             Visible = false,
@@ -1314,6 +1331,9 @@ local Library = { } do
                 end
             end
             Items.MainFrame:FadeDescendants(Bool)
+            if Items.GlowContainer then
+                Items.GlowContainer:FadeDescendants(Bool)
+            end
             if Items.MobileText then
                 Items.MobileText.Instance.Text = Bool and "Close" or "Open"
             end
@@ -2978,10 +2998,10 @@ local Library = { } do
             Size = UDim2.new(0, 10, 0, 10),
             BackgroundTransparency = 1,
             Image = "rbxassetid://12338898398",
-            ImageColor3 = Library.Theme.DimText,
+            ImageColor3 = Library.Theme.Accent,
             Rotation = 0,
             BorderSizePixel = 0
-        }):AddToTheme({ ImageColor3 = "DimText" })
+        }):AddToTheme({ ImageColor3 = "Accent" })
 
         local MainFrame = Self.Window and Self.Window.Items and Self.Window.Items.MainFrame
             and Self.Window.Items.MainFrame.Instance or Library.Holder.Instance
@@ -4724,23 +4744,6 @@ local Library = { } do
             TextYAlignment = Enum.TextYAlignment.Center
         })
 
-        local CloseButton = PreviewThemed("TextButton", {
-            Parent = Header,
-            Text = "×",
-            FontFace = Library.Font,
-            TextSize = 18,
-            AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -8, 0.5, 0),
-            Size = UDim2.fromOffset(24, 24),
-            BorderSizePixel = 0
-        }, { TextColor3 = "DimText" })
-        Library:Connect(CloseButton.MouseEnter, function() CloseButton.TextColor3 = Library.Theme.Text end)
-        Library:Connect(CloseButton.MouseLeave, function() CloseButton.TextColor3 = Library.Theme.DimText end)
-        CloseButton.Activated:Connect(function()
-            Preview:SetVisible(false)
-        end)
 
         -- Sub header: current view + health percent
         local SubHeader = PreviewNew("Frame", {
@@ -8248,21 +8251,6 @@ local Library = { } do
         }, { TextColor3 = "DimText" })
         Pill.Activated:Connect(function() Chat:ShowUsers() end)
 
-        local CloseButton = PreviewThemed("TextButton", {
-            Parent = Header,
-            Text = "×",
-            FontFace = Library.Font,
-            TextSize = 18,
-            AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -8, 0.5, 0),
-            Size = UDim2.fromOffset(24, 24),
-            BorderSizePixel = 0
-        }, { TextColor3 = "DimText" })
-        CloseButton.MouseEnter:Connect(function() CloseButton.TextColor3 = Library.Theme.Text end)
-        CloseButton.MouseLeave:Connect(function() CloseButton.TextColor3 = Library.Theme.DimText end)
-        CloseButton.Activated:Connect(function() Chat:SetVisible(false) end)
 
         Chat.Pill = Pill
         Chat.PillDot = PillDot
